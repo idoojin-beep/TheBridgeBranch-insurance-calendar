@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>보험 만기 관리 캘린더 (자동차 · 일반보험)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <style>
     body {
@@ -16,17 +17,9 @@
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
     }
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #cbd5e1;
-      border-radius: 9999px;
-    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -52,12 +45,10 @@
   <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-sm">
-          📅
-        </div>
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-sm">📅</div>
         <div>
           <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">보험 만기 관리 캘린더</h1>
-          <p class="text-xs text-slate-500">자동차보험 · 일반보험 만기 추적 및 D-14 자동 알림</p>
+          <p class="text-xs text-slate-500">자동차보험 · 일반보험 만기 추적, 체결 관리, 엑셀 업로드/추출</p>
         </div>
       </div>
 
@@ -66,7 +57,7 @@
           <span>🔔</span>
           <span id="notifPermText">브라우저 알림 켜기</span>
         </button>
-        <button onclick="exportAllICS()" class="text-xs font-medium px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5" title="구글/아이폰 캘린더에 만기 2주 전 알람 포함 일괄 등록">
+        <button onclick="exportAllICS()" class="text-xs font-medium px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition flex items-center gap-1.5" title="미체결 계약만 구글/아이폰 캘린더에 만기 2주 전 알람 포함 일괄 등록">
           <span>📥</span>
           <span>캘린더(.ics) 내보내기</span>
         </button>
@@ -82,16 +73,16 @@
   <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 flex flex-col gap-6">
 
     <!-- 요약 카드 영역 -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
         <p class="text-xs font-medium text-slate-500">전체 등록 계약</p>
         <div class="mt-1 flex items-baseline justify-between">
           <p class="text-2xl font-bold text-slate-900"><span id="statTotal">0</span><span class="text-sm font-normal text-slate-500 ml-1">건</span></p>
-          <span class="text-xs text-slate-400" id="statTotalPremium">0원</span>
+          <span class="text-xs text-slate-400" id="statTotalPremium"></span>
         </div>
       </div>
       <div class="bg-white p-4 rounded-2xl border border-amber-200 bg-amber-50/30 shadow-sm cursor-pointer hover:border-amber-400 transition" onclick="setFilter('urgent')">
-        <p class="text-xs font-semibold text-amber-800">⚠️ 만기 2주 이내 (D-14)</p>
+        <p class="text-xs font-semibold text-amber-800">⚠️ 미체결 만기 D-14</p>
         <div class="mt-1 flex items-baseline justify-between">
           <p class="text-2xl font-bold text-amber-600"><span id="statUrgent">0</span><span class="text-sm font-normal text-amber-700 ml-1">건</span></p>
           <span class="text-xs font-medium text-amber-700">우선 갱신 대상</span>
@@ -111,14 +102,25 @@
           <span class="text-xs text-emerald-600 font-medium">필터 보기</span>
         </div>
       </div>
+      <div class="bg-white p-4 rounded-2xl border border-violet-100 shadow-sm col-span-2 lg:col-span-1">
+        <p class="text-xs font-semibold text-violet-700">✅ 체결 / 미체결</p>
+        <div class="mt-1 flex items-baseline justify-between">
+          <p class="text-2xl font-bold">
+            <span id="statConcluded" class="text-violet-600">0</span><span class="text-slate-300 mx-1">/</span><span id="statPending" class="text-slate-700">0</span>
+          </p>
+          <span class="flex gap-1">
+            <button onclick="setStatusFilter('concluded')" class="text-[11px] px-1.5 py-0.5 rounded border border-violet-200 text-violet-700 hover:bg-violet-50">체결</button>
+            <button onclick="setStatusFilter('pending')" class="text-[11px] px-1.5 py-0.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50">미체결</button>
+          </span>
+        </div>
+      </div>
     </section>
 
     <!-- 캘린더 + 우측 사이드 리스트 -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-      <!-- 좌측: 캘린더 본문 (8컬럼) -->
+      <!-- 좌측: 캘린더 본문 -->
       <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <!-- 캘린더 컨트롤 바 -->
         <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <button onclick="movePeriod(-1)" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 flex items-center justify-center text-slate-600 font-bold">&lt;</button>
@@ -127,48 +129,67 @@
             <button onclick="goToday()" class="ml-1 text-xs font-medium px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">오늘</button>
           </div>
 
-          <div class="flex items-center gap-2">
-            <!-- 구분 필터 -->
+          <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
-              <button onclick="setFilter('all')" id="filter-all" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">전체</button>
+              <button onclick="setFilter('all')" id="filter-all" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-semibold">전체</button>
               <button onclick="setFilter('auto')" id="filter-auto" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">자동차</button>
               <button onclick="setFilter('general')" id="filter-general" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">일반</button>
               <button onclick="setFilter('urgent')" id="filter-urgent" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">D-14</button>
             </div>
-            <!-- 뷰 전환 -->
             <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
-              <button onclick="setViewMode('month')" id="view-month" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition">월간</button>
+              <button onclick="setStatusFilter('all')" id="sfilter-all" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-semibold">전체</button>
+              <button onclick="setStatusFilter('concluded')" id="sfilter-concluded" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">체결</button>
+              <button onclick="setStatusFilter('pending')" id="sfilter-pending" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">미체결</button>
+            </div>
+            <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
+              <button onclick="setViewMode('month')" id="view-month" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-semibold">월간</button>
               <button onclick="setViewMode('week')" id="view-week" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">주간</button>
             </div>
           </div>
         </div>
 
-        <!-- 요일 헤더 -->
         <div class="calendar-grid bg-slate-50 border-b border-slate-200 text-center py-2 text-xs font-semibold text-slate-500">
-          <div class="text-rose-500">일</div>
-          <div>월</div>
-          <div>화</div>
-          <div>수</div>
-          <div>목</div>
-          <div>금</div>
-          <div class="text-blue-500">토</div>
+          <div class="text-rose-500">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="text-blue-500">토</div>
         </div>
 
-        <!-- 날짜 그리드 -->
         <div id="calendarDays" class="calendar-grid divide-x divide-y divide-slate-100"></div>
       </div>
 
-      <!-- 우측: 다가오는 만기 목록 및 데이터 백업 (4컬럼) -->
+      <!-- 우측 -->
       <div class="lg:col-span-4 flex flex-col gap-4">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center justify-between mb-3 gap-2">
             <h3 class="text-sm font-bold text-slate-900">다가오는 만기 일정</h3>
             <input type="text" id="searchInput" oninput="renderAll()" placeholder="고객명 · 차량번호 검색" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-400 w-36" />
           </div>
           <div id="upcomingList" class="flex flex-col gap-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
         </div>
 
-        <!-- 백업 / 복원 카드 -->
+        <!-- 엑셀 일괄 등록 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+          <h4 class="text-xs font-bold text-slate-700 mb-1">엑셀로 계약내역 일괄 등록</h4>
+          <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">① 양식을 내려받아 작성 → ② 같은 보종의 업로드 버튼으로 올리면 미리보기 후 등록됩니다.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="flex flex-col gap-1.5">
+              <p class="text-[11px] font-bold text-blue-700">🚗 자동차보험</p>
+              <button onclick="downloadTemplate('auto')" class="text-xs font-medium py-2 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 transition">양식 다운로드</button>
+              <label class="text-xs font-semibold py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition text-center cursor-pointer">
+                엑셀 업로드
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event, 'auto')" class="hidden" />
+              </label>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <p class="text-[11px] font-bold text-emerald-700">🏢 일반보험</p>
+              <button onclick="downloadTemplate('general')" class="text-xs font-medium py-2 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 transition">양식 다운로드</button>
+              <label class="text-xs font-semibold py-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition text-center cursor-pointer">
+                엑셀 업로드
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="handleExcelUpload(event, 'general')" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 백업 / 복원 -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
           <h4 class="text-xs font-bold text-slate-700 mb-2">데이터 백업 및 복원 (JSON)</h4>
           <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">데이터는 현재 브라우저에 자동 저장됩니다. 기기 변경 시 백업 파일로 내보내거나 불러올 수 있습니다.</p>
@@ -182,16 +203,92 @@
         </div>
       </div>
     </section>
+
+    <!-- 기간별 계약 조회 / 엑셀 추출 -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">기간별 계약 조회 · 엑셀 추출</h3>
+          <p class="text-xs text-slate-500 mt-0.5">보험 구분, 기준일, 기간, 체결 여부를 설정하고 조회된 결과를 엑셀로 내려받습니다.</p>
+        </div>
+        <button onclick="exportPeriod()" class="text-sm font-semibold px-4 py-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">📊 조회 결과 엑셀 추출</button>
+      </div>
+
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">보험 구분</label>
+          <select id="pCategory" onchange="renderPeriod()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-slate-900">
+            <option value="all">전체 (시트 2개로 추출)</option>
+            <option value="auto">자동차보험</option>
+            <option value="general">일반보험</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">기간 기준일</label>
+          <select id="pBasis" onchange="renderPeriod()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-slate-900">
+            <option value="expiry">만기일</option>
+            <option value="start">보험시작일</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">시작일</label>
+          <input type="date" id="pStart" onchange="renderPeriod()" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">종료일</label>
+          <input type="date" id="pEnd" onchange="renderPeriod()" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">체결 여부</label>
+          <select id="pStatus" onchange="renderPeriod()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-slate-900">
+            <option value="all">전체</option>
+            <option value="concluded">체결</option>
+            <option value="pending">미체결</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 mt-3">
+        <span class="text-[11px] text-slate-500 mr-1">빠른 설정</span>
+        <button onclick="setPeriodPreset('thisMonth')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">이번 달</button>
+        <button onclick="setPeriodPreset('nextMonth')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">다음 달</button>
+        <button onclick="setPeriodPreset('next30')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">향후 30일</button>
+        <button onclick="setPeriodPreset('thisYear')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">올해</button>
+        <button onclick="setPeriodPreset('all')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">기간 제한 없음</button>
+      </div>
+
+      <p id="periodSummary" class="mt-4 text-sm font-semibold text-slate-800"></p>
+      <p id="periodWarn" class="hidden mt-1 text-xs text-rose-600">시작일이 종료일보다 늦습니다. 기간을 다시 설정해 주세요.</p>
+
+      <div class="mt-3 overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="min-w-full text-xs">
+          <thead class="bg-slate-50 text-slate-600">
+            <tr>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">구분</th>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">계약자</th>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">차량 / 목적물</th>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">보험사</th>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">증권번호</th>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">시작일</th>
+              <th class="px-3 py-2 text-left font-semibold whitespace-nowrap">만기일</th>
+              <th class="px-3 py-2 text-right font-semibold whitespace-nowrap">보험료</th>
+              <th class="px-3 py-2 text-center font-semibold whitespace-nowrap">체결</th>
+            </tr>
+          </thead>
+          <tbody id="periodBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <!-- 일정 등록 / 수정 모달 -->
-  <div id="formModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+  <div id="formModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
         <h3 id="formModalTitle" class="text-base font-bold text-slate-900">새 보험 만기 등록</h3>
         <button onclick="closeFormModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
       </div>
-      <form id="policyForm" onsubmit="savePolicy(event)" class="p-5 flex flex-col gap-3.5 text-sm">
+      <form id="policyForm" onsubmit="savePolicy(event)" class="p-5 flex flex-col gap-3.5 text-sm overflow-y-auto">
         <input type="hidden" id="policyId" />
 
         <div>
@@ -225,6 +322,17 @@
             <input type="text" id="insurer" required placeholder="예: 삼성화재, 현대해상" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
           </div>
           <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">증권번호 (선택)</label>
+            <input type="text" id="policyNo" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">보험시작일 (선택)</label>
+            <input type="date" id="startDate" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
+          </div>
+          <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">만기일자 *</label>
             <input type="date" id="expiryDate" required class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
           </div>
@@ -232,7 +340,22 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">연간 보험료 (원, 선택)</label>
-          <input type="number" id="premium" placeholder="예: 850000" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
+          <input type="number" id="premium" min="0" placeholder="예: 850000" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">체결 여부 *</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="status" value="pending" checked class="peer hidden" />
+              <div class="py-2 text-center rounded-xl border border-slate-200 peer-checked:border-slate-700 peer-checked:bg-slate-100 peer-checked:text-slate-900 font-semibold text-xs transition">미체결</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="status" value="concluded" class="peer hidden" />
+              <div class="py-2 text-center rounded-xl border border-slate-200 peer-checked:border-violet-600 peer-checked:bg-violet-50 peer-checked:text-violet-700 font-semibold text-xs transition">✅ 체결</div>
+            </label>
+          </div>
+          <input type="text" id="statusNote" placeholder="미체결 사유 (예: 타사 계약, 고객 보류)" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 text-xs" />
         </div>
 
         <div>
@@ -249,7 +372,7 @@
   </div>
 
   <!-- 만기 2주 이내 알림 상세 팝업 모달 -->
-  <div id="urgentModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="urgentModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-amber-200 overflow-hidden">
       <div class="px-5 py-4 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
         <div class="flex items-center gap-2">
@@ -259,7 +382,7 @@
         <button onclick="closeUrgentModal()" class="text-amber-800 hover:text-amber-950 text-lg font-bold">&times;</button>
       </div>
       <div class="p-5">
-        <p class="text-xs text-slate-600 mb-3">오늘 기준으로 만기일이 14일 이내로 다가왔거나 경과한 계약 목록입니다.</p>
+        <p class="text-xs text-slate-600 mb-3">오늘 기준 만기일이 14일 이내이거나 경과한 <b>미체결</b> 계약 목록입니다.</p>
         <div id="urgentModalList" class="flex flex-col gap-2.5 max-h-72 overflow-y-auto"></div>
         <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
           <label class="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
@@ -273,10 +396,10 @@
   </div>
 
   <!-- 날짜별 상세 보기 모달 -->
-  <div id="dayModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+  <div id="dayModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-        <h3 id="dayModalTitle" class="text-base font-bold text-slate-900">2026년 12월 15일 만기 내역</h3>
+        <h3 id="dayModalTitle" class="text-base font-bold text-slate-900">만기 내역</h3>
         <button onclick="closeDayModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
       </div>
       <div class="p-5">
@@ -286,150 +409,176 @@
     </div>
   </div>
 
+  <!-- 엑셀 업로드 미리보기 모달 -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <h3 id="importModalTitle" class="text-base font-bold text-slate-900">엑셀 업로드 미리보기</h3>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600 text-lg font-bold">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto text-xs">
+        <div id="importSummary" class="grid grid-cols-3 gap-2 mb-4"></div>
+        <div id="importErrors" class="mb-4"></div>
+        <div id="importPreview"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+        <button onclick="closeImportModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">취소</button>
+        <button id="importConfirmBtn" onclick="confirmImport()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition disabled:opacity-40 disabled:cursor-not-allowed">등록하기</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const STORAGE_KEY = 'insurance_expiry_policies_v1';
+    const STORAGE_KEY = 'insurance_expiry_policies_v1';   // 기존 데이터 호환을 위해 키 유지
     const POPUP_HIDE_KEY = 'insurance_urgent_popup_hide_date';
 
     let policies = [];
     let currentDate = new Date();
-    let viewMode = 'month'; // 'month' | 'week'
-    let currentFilter = 'all'; // 'all' | 'auto' | 'general' | 'urgent'
+    let viewMode = 'month';        // 'month' | 'week'
+    let currentFilter = 'all';     // 'all' | 'auto' | 'general' | 'urgent'
+    let statusFilter = 'all';      // 'all' | 'concluded' | 'pending'
+    let bannerDismissed = false;
+    let pendingImport = null;      // 엑셀 업로드 대기 데이터
 
-    // 날짜 유틸리티 (로컬 YYYY-MM-DD)
+    const SEG_ON = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-semibold';
+    const SEG_OFF = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
+
+    const $ = (id) => document.getElementById(id);
+
+    /* ---------- 안전한 저장소 접근 ---------- */
+    function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 저장 불가 환경 */ } }
+
+    /* ---------- 날짜 유틸 ---------- */
+    function pad(n) { return String(n).padStart(2, '0'); }
     function toDateStr(date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     }
-
     function parseLocalDate(str) {
       const [y, m, d] = str.split('-').map(Number);
       return new Date(y, m - 1, d);
     }
-
+    function isValidYMD(y, m, d) {
+      const dt = new Date(y, m - 1, d);
+      return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    }
+    function addYearsSafe(dateStr, years) {
+      // 2/29 → 다음 해 3/1로 넘어가는 문제 방지 (2/28로 보정)
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const ny = y + years;
+      if (isValidYMD(ny, m, d)) return `${ny}-${pad(m)}-${pad(d)}`;
+      return `${ny}-${pad(m)}-${pad(new Date(ny, m, 0).getDate())}`;
+    }
     function getDDay(expiryStr) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const target = parseLocalDate(expiryStr);
-      target.setHours(0, 0, 0, 0);
-      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const target = parseLocalDate(expiryStr); target.setHours(0, 0, 0, 0);
+      return Math.round((target - today) / 86400000);
+    }
+    function newId() { return 'pol-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
 
-    function formatDDayBadge(dDay) {
+    /* ---------- 데이터 모델 ---------- */
+    function normalizePolicy(p) {
+      const id = String(p.id || '').replace(/[^\w-]/g, '') || newId();
+      return {
+        id,
+        category: p.category === 'general' ? 'general' : 'auto',
+        holderName: String(p.holderName || ''),
+        targetInfo: String(p.targetInfo || ''),
+        insurer: String(p.insurer || ''),
+        policyNo: String(p.policyNo || ''),
+        startDate: /^\d{4}-\d{2}-\d{2}$/.test(p.startDate || '') ? p.startDate : '',
+        expiryDate: p.expiryDate,
+        premium: Number(p.premium) || 0,
+        memo: String(p.memo || ''),
+        status: p.status === 'concluded' ? 'concluded' : 'pending',
+        statusDate: String(p.statusDate || ''),
+        statusNote: String(p.statusNote || '')
+      };
+    }
+
+    function initData() {
+      const saved = lsGet(STORAGE_KEY);
+      if (saved) {
+        try {
+          const arr = JSON.parse(saved);
+          if (Array.isArray(arr)) {
+            policies = arr.filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(p.expiryDate || '')).map(normalizePolicy);
+          }
+        } catch (e) { policies = []; }
+      }
+    }
+    function saveToStorage() { lsSet(STORAGE_KEY, JSON.stringify(policies)); }
+
+    function isUrgent(p) { return p.status !== 'concluded' && getDDay(p.expiryDate) <= 14; }
+    const byExpiry = (a, b) => a.expiryDate.localeCompare(b.expiryDate);
+
+    function formatDDayBadge(p) {
+      if (p.status === 'concluded') return { text: '체결 완료', cls: 'bg-violet-100 text-violet-700 border-violet-200' };
+      const dDay = getDDay(p.expiryDate);
       if (dDay < 0) return { text: `만기경과 D+${Math.abs(dDay)}`, cls: 'bg-rose-100 text-rose-700 border-rose-200' };
       if (dDay === 0) return { text: '오늘 만기 (D-Day)', cls: 'bg-rose-600 text-white border-rose-600' };
       if (dDay <= 14) return { text: `D-${dDay} (2주 이내)`, cls: 'bg-amber-100 text-amber-800 border-amber-300 font-bold' };
       return { text: `D-${dDay}`, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
     }
 
-    // 초기 샘플 데이터 생성 (첫 실행 시에만)
-    function initData() {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        policies = JSON.parse(saved);
-      } else {
-        const base = new Date();
-        const addDays = (n) => {
-          const d = new Date(base);
-          d.setDate(d.getDate() + n);
-          return toDateStr(d);
-        };
-        policies = [
-          {
-            id: 'sample-1',
-            category: 'auto',
-            holderName: '김민수',
-            targetInfo: '123가 4567 (소나타)',
-            insurer: '삼성화재',
-            expiryDate: addDays(10),
-            premium: 780000,
-            memo: '만기 2주 전 안내 대상 · 마일리지 특약 정산 확인'
-          },
-          {
-            id: 'sample-2',
-            category: 'general',
-            holderName: '(주)한빛상사',
-            targetInfo: '영업배상책임 · 화재보험',
-            insurer: '현대해상',
-            expiryDate: addDays(14),
-            premium: 1250000,
-            memo: '사업장 면적 변경 여부 확인 후 갱신'
-          },
-          {
-            id: 'sample-3',
-            category: 'auto',
-            holderName: '이서연',
-            targetInfo: '88너 9012 (스타리아)',
-            insurer: 'DB손해보험',
-            expiryDate: addDays(25),
-            premium: 940000,
-            memo: '업무용 차량 동일증권 묶음 검토'
-          }
-        ];
-        saveToStorage();
-      }
-    }
-
-    function saveToStorage() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(policies));
-    }
-
-    // 필터링된 목록 반환
+    /* ---------- 필터 ---------- */
     function getFilteredPolicies() {
-      const keyword = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+      const keyword = ($('searchInput')?.value || '').trim().toLowerCase();
       return policies.filter(p => {
-        const dDay = getDDay(p.expiryDate);
         if (currentFilter === 'auto' && p.category !== 'auto') return false;
         if (currentFilter === 'general' && p.category !== 'general') return false;
-        if (currentFilter === 'urgent' && dDay > 14) return false;
+        if (currentFilter === 'urgent' && !isUrgent(p)) return false;
+        if (statusFilter !== 'all' && p.status !== statusFilter) return false;
         if (keyword) {
-          const hay = `${p.holderName} ${p.targetInfo} ${p.insurer} ${p.memo || ''}`.toLowerCase();
+          const hay = `${p.holderName} ${p.targetInfo} ${p.insurer} ${p.policyNo} ${p.memo}`.toLowerCase();
           if (!hay.includes(keyword)) return false;
         }
         return true;
-      }).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+      }).sort(byExpiry);
     }
 
-    // 상단 배너 및 요약 통계 업데이트
+    /* ---------- 상단 통계 / 배너 ---------- */
     function updateStatsAndAlerts() {
-      const autoCount = policies.filter(p => p.category === 'auto').length;
-      const generalCount = policies.filter(p => p.category === 'general').length;
-      const urgentList = policies.filter(p => getDDay(p.expiryDate) <= 14).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+      const urgentList = policies.filter(isUrgent).sort(byExpiry);
       const totalPremium = policies.reduce((acc, p) => acc + (Number(p.premium) || 0), 0);
+      const concluded = policies.filter(p => p.status === 'concluded').length;
 
-      document.getElementById('statTotal').textContent = policies.length;
-      document.getElementById('statTotalPremium').textContent = totalPremium ? `${totalPremium.toLocaleString()}원` : '';
-      document.getElementById('statUrgent').textContent = urgentList.length;
-      document.getElementById('statAuto').textContent = autoCount;
-      document.getElementById('statGeneral').textContent = generalCount;
+      $('statTotal').textContent = policies.length;
+      $('statTotalPremium').textContent = totalPremium ? `${totalPremium.toLocaleString()}원` : '';
+      $('statUrgent').textContent = urgentList.length;
+      $('statAuto').textContent = policies.filter(p => p.category === 'auto').length;
+      $('statGeneral').textContent = policies.filter(p => p.category === 'general').length;
+      $('statConcluded').textContent = concluded;
+      $('statPending').textContent = policies.length - concluded;
 
-      const banner = document.getElementById('urgentBanner');
-      const chips = document.getElementById('urgentBannerChips');
-      if (urgentList.length > 0) {
+      const banner = $('urgentBanner');
+      const chips = $('urgentBannerChips');
+      if (urgentList.length > 0 && !bannerDismissed) {
         banner.classList.remove('hidden');
-        document.getElementById('urgentBannerTitle').textContent = `만기 2주(14일) 이내 도래 계약이 ${urgentList.length}건 있습니다.`;
+        $('urgentBannerTitle').textContent = `만기 2주(14일) 이내 미체결 계약이 ${urgentList.length}건 있습니다.`;
         chips.innerHTML = urgentList.map(p => {
           const d = getDDay(p.expiryDate);
           const dLabel = d < 0 ? `D+${Math.abs(d)}` : (d === 0 ? 'D-Day' : `D-${d}`);
-          const catBadge = p.category === 'auto' ? '자동차' : '일반';
           return `<span onclick="openFormModal('${p.id}')" class="cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-white border border-amber-300 text-amber-950 hover:bg-amber-100 transition">
             <span class="font-bold text-amber-700">[${dLabel}]</span>
-            <span>${catBadge} · ${escapeHtml(p.holderName)} (${escapeHtml(p.targetInfo)})</span>
+            <span>${p.category === 'auto' ? '자동차' : '일반'} · ${escapeHtml(p.holderName)} (${escapeHtml(p.targetInfo)})</span>
           </span>`;
         }).join('');
       } else {
         banner.classList.add('hidden');
       }
     }
+    function dismissBanner() { bannerDismissed = true; $('urgentBanner').classList.add('hidden'); }
 
-    function dismissBanner() {
-      document.getElementById('urgentBanner').classList.add('hidden');
-    }
-
-    // 캘린더 렌더링
+    /* ---------- 캘린더 ---------- */
     function renderCalendar() {
-      const container = document.getElementById('calendarDays');
+      const container = $('calendarDays');
       container.innerHTML = '';
       const filtered = getFilteredPolicies();
       const todayStr = toDateStr(new Date());
@@ -438,18 +587,16 @@
       if (viewMode === 'month') {
         const year = currentDate.getFullYear();
         const month = currentDate.getMonth();
-        document.getElementById('calendarTitle').textContent = `${year}년 ${month + 1}월`;
+        $('calendarTitle').textContent = `${year}년 ${month + 1}월`;
         const firstDay = new Date(year, month, 1);
-        const startOffset = firstDay.getDay();
-        startDate = new Date(year, month, 1 - startOffset);
+        startDate = new Date(year, month, 1 - firstDay.getDay());
         totalDays = 42;
       } else {
-        const dayOfWeek = currentDate.getDay();
         startDate = new Date(currentDate);
-        startDate.setDate(currentDate.getDate() - dayOfWeek);
+        startDate.setDate(currentDate.getDate() - currentDate.getDay());
         const endDate = new Date(startDate);
         endDate.setDate(startDate.getDate() + 6);
-        document.getElementById('calendarTitle').textContent = `${startDate.getMonth() + 1}월 ${startDate.getDate()}일 ~ ${endDate.getMonth() + 1}월 ${endDate.getDate()}일`;
+        $('calendarTitle').textContent = `${startDate.getMonth() + 1}월 ${startDate.getDate()}일 ~ ${endDate.getMonth() + 1}월 ${endDate.getDate()}일`;
         totalDays = 7;
       }
 
@@ -459,8 +606,7 @@
         const cellStr = toDateStr(cellDate);
         const isCurrentMonth = cellDate.getMonth() === currentDate.getMonth();
         const isToday = cellStr === todayStr;
-        const dayOfWeek = cellDate.getDay();
-
+        const dow = cellDate.getDay();
         const dayPolicies = filtered.filter(p => p.expiryDate === cellStr);
 
         const cell = document.createElement('div');
@@ -471,18 +617,20 @@
 
         const dateNumCls = isToday
           ? 'w-6 h-6 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center text-xs'
-          : `text-xs font-semibold px-1 ${dayOfWeek === 0 ? 'text-rose-500' : dayOfWeek === 6 ? 'text-blue-500' : ''}`;
+          : `text-xs font-semibold px-1 ${dow === 0 ? 'text-rose-500' : dow === 6 ? 'text-blue-500' : ''}`;
 
         let itemsHtml = dayPolicies.slice(0, 3).map(p => {
-          const dDay = getDDay(p.expiryDate);
-          const isUrgent = dDay <= 14;
-          const badgeCls = p.category === 'auto'
-            ? 'bg-blue-50 text-blue-800 border-blue-200'
-            : 'bg-emerald-50 text-emerald-800 border-emerald-200';
-          return `<div class="px-1.5 py-0.5 rounded border text-[11px] truncate flex items-center gap-1 ${badgeCls} ${isUrgent ? 'ring-1 ring-amber-400' : ''}">
-            ${isUrgent ? '<span class="text-amber-600 font-bold">!</span>' : ''}
+          const done = p.status === 'concluded';
+          const urgent = isUrgent(p);
+          const badgeCls = done
+            ? 'bg-slate-100 text-slate-500 border-slate-200'
+            : p.category === 'auto'
+              ? 'bg-blue-50 text-blue-800 border-blue-200'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+          return `<div class="px-1.5 py-0.5 rounded border text-[11px] truncate flex items-center gap-1 ${badgeCls} ${urgent ? 'ring-1 ring-amber-400' : ''}">
+            ${done ? '<span class="text-violet-600 font-bold">✓</span>' : (urgent ? '<span class="text-amber-600 font-bold">!</span>' : '')}
             <span class="font-semibold">${p.category === 'auto' ? '차' : '일'}</span>
-            <span class="truncate">${escapeHtml(p.holderName)}</span>
+            <span class="truncate ${done ? 'line-through' : ''}">${escapeHtml(p.holderName)}</span>
           </div>`;
         }).join('');
 
@@ -495,51 +643,53 @@
             <span class="${dateNumCls}">${cellDate.getDate()}</span>
             ${dayPolicies.length > 0 ? `<span class="text-[10px] font-bold text-slate-400">${dayPolicies.length}건</span>` : ''}
           </div>
-          <div class="flex flex-col gap-1 mt-0.5">${itemsHtml}</div>
-        `;
+          <div class="flex flex-col gap-1 mt-0.5">${itemsHtml}</div>`;
         container.appendChild(cell);
       }
     }
 
-    // 우측 다가오는 만기 리스트 렌더링
+    /* ---------- 우측 리스트 ---------- */
+    function statusBtnHtml(p) {
+      return p.status === 'concluded'
+        ? `<button onclick="setStatus('${p.id}','pending')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition">미체결로 변경</button>`
+        : `<button onclick="setStatus('${p.id}','concluded')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-violet-50 text-violet-700 hover:bg-violet-100 transition">체결 처리</button>`;
+    }
+
     function renderUpcomingList() {
-      const listEl = document.getElementById('upcomingList');
+      const listEl = $('upcomingList');
       const filtered = getFilteredPolicies();
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">등록된 만기 일정이 없습니다.<br/>우측 상단 <b>+ 만기 일정 등록</b> 버튼으로 추가해 보세요.</div>`;
+        listEl.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">조건에 맞는 만기 일정이 없습니다.<br/><b>+ 만기 일정 등록</b> 또는 <b>엑셀 업로드</b>로 추가해 보세요.</div>`;
         return;
       }
 
       listEl.innerHTML = filtered.map(p => {
-        const dDay = getDDay(p.expiryDate);
-        const badge = formatDDayBadge(dDay);
+        const badge = formatDDayBadge(p);
         const isAuto = p.category === 'auto';
+        const urgent = isUrgent(p);
         return `
-          <div class="p-3 rounded-xl border ${dDay <= 14 ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200 bg-white'} hover:border-slate-300 transition flex flex-col gap-2">
+          <div class="p-3 rounded-xl border ${urgent ? 'border-amber-300 bg-amber-50/20' : 'border-slate-200 bg-white'} hover:border-slate-300 transition flex flex-col gap-2">
             <div class="flex items-start justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${isAuto ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}">
-                  ${isAuto ? '🚗 자동차' : '🏢 일반'}
-                </span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${isAuto ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}">${isAuto ? '🚗 자동차' : '🏢 일반'}</span>
                 <span class="px-2 py-0.5 rounded-md text-[11px] border ${badge.cls}">${badge.text}</span>
               </div>
-              <span class="text-xs font-semibold text-slate-500 shrink-0">${p.expiryDate}</span>
+              <span class="text-xs font-semibold text-slate-500 shrink-0">${escapeHtml(p.expiryDate)}</span>
             </div>
-
             <div>
               <p class="text-sm font-bold text-slate-900">${escapeHtml(p.holderName)} <span class="text-xs font-normal text-slate-500">· ${escapeHtml(p.insurer)}</span></p>
               <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(p.targetInfo)}${p.premium ? ` · ${Number(p.premium).toLocaleString()}원` : ''}</p>
+              ${p.status === 'pending' && p.statusNote ? `<p class="text-[11px] text-rose-600 mt-1">미체결 사유: ${escapeHtml(p.statusNote)}</p>` : ''}
               ${p.memo ? `<p class="text-[11px] text-slate-500 mt-1 bg-slate-50 px-2 py-1 rounded-lg">${escapeHtml(p.memo)}</p>` : ''}
             </div>
-
-            <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100">
-              <button onclick="renewOneYear('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition" title="만기일을 1년 뒤로 연장">갱신(+1년)</button>
+            <div class="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-100 flex-wrap">
+              ${statusBtnHtml(p)}
+              <button onclick="renewOneYear('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition" title="만기일을 1년 뒤로 연장하고 미체결로 초기화">갱신(+1년)</button>
               <button onclick="openFormModal('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition">수정</button>
               <button onclick="deletePolicy('${p.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-medium text-rose-600 hover:bg-rose-50 transition">삭제</button>
             </div>
-          </div>
-        `;
+          </div>`;
       }).join('');
     }
 
@@ -547,112 +697,105 @@
       updateStatsAndAlerts();
       renderCalendar();
       renderUpcomingList();
+      renderPeriod();
     }
 
-    // 필터 및 뷰 모드 전환
+    /* ---------- 필터 / 뷰 ---------- */
+    function setSeg(prefix, ids, active) {
+      ids.forEach(id => { const b = $(`${prefix}-${id}`); if (b) b.className = id === active ? SEG_ON : SEG_OFF; });
+    }
     function setFilter(f) {
       currentFilter = f;
-      ['all', 'auto', 'general', 'urgent'].forEach(id => {
-        const btn = document.getElementById(`filter-${id}`);
-        if (id === f) {
-          btn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-semibold';
-        } else {
-          btn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
-        }
-      });
+      setSeg('filter', ['all', 'auto', 'general', 'urgent'], f);
       renderAll();
     }
-
+    function setStatusFilter(f) {
+      statusFilter = f;
+      setSeg('sfilter', ['all', 'concluded', 'pending'], f);
+      renderAll();
+    }
     function setViewMode(mode) {
       viewMode = mode;
-      ['month', 'week'].forEach(m => {
-        const btn = document.getElementById(`view-${m}`);
-        if (m === mode) {
-          btn.className = 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm transition font-semibold';
-        } else {
-          btn.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 transition';
-        }
-      });
+      setSeg('view', ['month', 'week'], mode);
       renderCalendar();
     }
-
     function movePeriod(delta) {
       if (viewMode === 'month') {
-        currentDate.setMonth(currentDate.getMonth() + delta);
+        // 31일에서 월 이동 시 건너뛰는 문제 방지: 1일 기준으로 이동
+        currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + delta, 1);
       } else {
-        currentDate.setDate(currentDate.getDate() + delta * 7);
+        const d = new Date(currentDate);
+        d.setDate(d.getDate() + delta * 7);
+        currentDate = d;
       }
       renderCalendar();
     }
+    function goToday() { currentDate = new Date(); renderCalendar(); }
 
-    function goToday() {
-      currentDate = new Date();
-      renderCalendar();
-    }
-
-    // 등록/수정 모달 제어
+    /* ---------- 등록 / 수정 ---------- */
     function toggleTargetPlaceholder() {
       const cat = document.querySelector('input[name="category"]:checked').value;
-      const label = document.getElementById('targetLabel');
-      const input = document.getElementById('targetInfo');
       if (cat === 'auto') {
-        label.textContent = '차량번호 / 차종 *';
-        input.placeholder = '예: 12가3456 (그랜저)';
+        $('targetLabel').textContent = '차량번호 / 차종 *';
+        $('targetInfo').placeholder = '예: 12가3456 (그랜저)';
       } else {
-        label.textContent = '목적물 / 보종 *';
-        input.placeholder = '예: 사업장 화재보험 / 배상책임';
+        $('targetLabel').textContent = '보종 · 목적물 *';
+        $('targetInfo').placeholder = '예: 화재보험 · 본사 공장';
       }
     }
 
     function openFormModal(id = null, presetDate = null) {
-      const modal = document.getElementById('formModal');
-      document.getElementById('policyForm').reset();
-      document.getElementById('policyId').value = '';
+      $('policyForm').reset();
+      $('policyId').value = '';
 
       if (id) {
         const p = policies.find(item => item.id === id);
         if (!p) return;
-        document.getElementById('formModalTitle').textContent = '보험 만기 일정 수정';
-        document.getElementById('policyId').value = p.id;
+        $('formModalTitle').textContent = '보험 만기 일정 수정';
+        $('policyId').value = p.id;
         document.querySelector(`input[name="category"][value="${p.category}"]`).checked = true;
-        document.getElementById('holderName').value = p.holderName;
-        document.getElementById('targetInfo').value = p.targetInfo;
-        document.getElementById('insurer').value = p.insurer;
-        document.getElementById('expiryDate').value = p.expiryDate;
-        document.getElementById('premium').value = p.premium || '';
-        document.getElementById('memo').value = p.memo || '';
+        document.querySelector(`input[name="status"][value="${p.status}"]`).checked = true;
+        $('holderName').value = p.holderName;
+        $('targetInfo').value = p.targetInfo;
+        $('insurer').value = p.insurer;
+        $('policyNo').value = p.policyNo;
+        $('startDate').value = p.startDate;
+        $('expiryDate').value = p.expiryDate;
+        $('premium').value = p.premium || '';
+        $('statusNote').value = p.statusNote;
+        $('memo').value = p.memo;
       } else {
-        document.getElementById('formModalTitle').textContent = '새 보험 만기 등록';
-        document.getElementById('expiryDate').value = presetDate || toDateStr(new Date());
+        $('formModalTitle').textContent = '새 보험 만기 등록';
+        $('expiryDate').value = presetDate || toDateStr(new Date());
       }
       toggleTargetPlaceholder();
-      modal.classList.remove('hidden');
+      $('formModal').classList.remove('hidden');
     }
-
-    function closeFormModal() {
-      document.getElementById('formModal').classList.add('hidden');
-    }
+    function closeFormModal() { $('formModal').classList.add('hidden'); }
 
     function savePolicy(e) {
       e.preventDefault();
-      const id = document.getElementById('policyId').value;
-      const data = {
-        id: id || 'pol-' + Date.now(),
+      const id = $('policyId').value;
+      const existing = id ? policies.find(p => p.id === id) : null;
+      const status = document.querySelector('input[name="status"]:checked').value;
+      const data = normalizePolicy({
+        id: id || newId(),
         category: document.querySelector('input[name="category"]:checked').value,
-        holderName: document.getElementById('holderName').value.trim(),
-        targetInfo: document.getElementById('targetInfo').value.trim(),
-        insurer: document.getElementById('insurer').value.trim(),
-        expiryDate: document.getElementById('expiryDate').value,
-        premium: document.getElementById('premium').value ? Number(document.getElementById('premium').value) : 0,
-        memo: document.getElementById('memo').value.trim()
-      };
+        holderName: $('holderName').value.trim(),
+        targetInfo: $('targetInfo').value.trim(),
+        insurer: $('insurer').value.trim(),
+        policyNo: $('policyNo').value.trim(),
+        startDate: $('startDate').value,
+        expiryDate: $('expiryDate').value,
+        premium: $('premium').value ? Number($('premium').value) : 0,
+        memo: $('memo').value.trim(),
+        status,
+        statusDate: status === 'concluded' ? ((existing && existing.status === 'concluded' && existing.statusDate) || toDateStr(new Date())) : '',
+        statusNote: $('statusNote').value.trim()
+      });
 
-      if (id) {
-        const idx = policies.findIndex(p => p.id === id);
-        if (idx > -1) policies[idx] = data;
-      } else {
-        policies.push(data);
-      }
+      if (existing) policies[policies.indexOf(existing)] = data;
+      else policies.push(data);
 
       saveToStorage();
       closeFormModal();
@@ -664,190 +807,181 @@
       policies = policies.filter(p => p.id !== id);
       saveToStorage();
       renderAll();
+      refreshOpenModals();
+    }
+
+    function setStatus(id, status) {
+      const p = policies.find(item => item.id === id);
+      if (!p) return;
+      p.status = status;
+      p.statusDate = status === 'concluded' ? toDateStr(new Date()) : '';
+      saveToStorage();
+      renderAll();
+      refreshOpenModals();
+    }
+
+    function refreshOpenModals() {
+      if (!$('urgentModal').classList.contains('hidden')) fillUrgentModal();
+      if (!$('dayModal').classList.contains('hidden') && $('dayModal').dataset.date) openDayModal($('dayModal').dataset.date);
     }
 
     function renewOneYear(id) {
       const p = policies.find(item => item.id === id);
       if (!p) return;
-      const d = parseLocalDate(p.expiryDate);
-      d.setFullYear(d.getFullYear() + 1);
-      const nextStr = toDateStr(d);
-      if (confirm(`[${p.holderName} - ${p.targetInfo}]\n만기일을 1년 뒤(${nextStr})로 갱신 연장하시겠습니까?`)) {
+      const nextStr = addYearsSafe(p.expiryDate, 1);
+      if (confirm(`[${p.holderName} - ${p.targetInfo}]\n만기일을 1년 뒤(${nextStr})로 갱신 연장하고, 체결 여부를 '미체결'로 초기화합니다.\n진행하시겠습니까?`)) {
+        p.startDate = p.expiryDate;
         p.expiryDate = nextStr;
+        p.status = 'pending';
+        p.statusDate = '';
+        p.statusNote = '';
         saveToStorage();
         renderAll();
       }
     }
 
-    // 날짜 상세 모달
+    /* ---------- 날짜별 상세 모달 ---------- */
     function openDayModal(dateStr) {
       const dayPolicies = policies.filter(p => p.expiryDate === dateStr);
       const d = parseLocalDate(dateStr);
-      document.getElementById('dayModalTitle').textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 만기 내역`;
+      $('dayModal').dataset.date = dateStr;
+      $('dayModalTitle').textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 만기 내역`;
 
-      const listEl = document.getElementById('dayModalList');
+      const listEl = $('dayModalList');
       if (dayPolicies.length === 0) {
         listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">이 날짜에 만기 예정인 보험이 없습니다.</p>`;
       } else {
         listEl.innerHTML = dayPolicies.map(p => {
           const isAuto = p.category === 'auto';
           return `<div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-            <div>
+            <div class="min-w-0">
               <span class="text-[11px] font-bold ${isAuto ? 'text-blue-600' : 'text-emerald-600'}">${isAuto ? '🚗 자동차보험' : '🏢 일반보험'}</span>
-              <p class="text-sm font-bold text-slate-900">${escapeHtml(p.holderName)} (${escapeHtml(p.insurer)})</p>
-              <p class="text-xs text-slate-600">${escapeHtml(p.targetInfo)}</p>
+              <span class="ml-1 text-[11px] font-semibold ${p.status === 'concluded' ? 'text-violet-600' : 'text-slate-500'}">${p.status === 'concluded' ? '· 체결' : '· 미체결'}</span>
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(p.holderName)} (${escapeHtml(p.insurer)})</p>
+              <p class="text-xs text-slate-600 truncate">${escapeHtml(p.targetInfo)}</p>
             </div>
-            <button onclick="closeDayModal(); openFormModal('${p.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">수정</button>
+            <div class="flex flex-col gap-1 shrink-0">
+              ${statusBtnHtml(p)}
+              <button onclick="closeDayModal(); openFormModal('${p.id}')" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">수정</button>
+            </div>
           </div>`;
         }).join('');
       }
 
-      document.getElementById('dayModalAddBtn').onclick = () => {
-        closeDayModal();
-        openFormModal(null, dateStr);
-      };
-      document.getElementById('dayModal').classList.remove('hidden');
+      $('dayModalAddBtn').onclick = () => { closeDayModal(); openFormModal(null, dateStr); };
+      $('dayModal').classList.remove('hidden');
     }
+    function closeDayModal() { $('dayModal').classList.add('hidden'); }
 
-    function closeDayModal() {
-      document.getElementById('dayModal').classList.add('hidden');
-    }
-
-    // 만기 2주 전 팝업 알림 로직
-    function checkUrgentAlerts(forceOpen = false) {
-      const urgentList = policies.filter(p => getDDay(p.expiryDate) <= 14).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
-      if (urgentList.length === 0) return;
-
-      // 브라우저 푸시 알림 발송
-      if ('Notification' in window && Notification.permission === 'granted') {
-        const notifiedSession = sessionStorage.getItem('urgent_notified');
-        if (!notifiedSession) {
-          new Notification(`⏰ 보험 만기 2주 이내 알림 (${urgentList.length}건)`, {
-            body: urgentList.map(p => `[${p.category === 'auto' ? '자동차' : '일반'}] ${p.holderName} (${p.expiryDate})`).join('\n')
-          });
-          sessionStorage.setItem('urgent_notified', 'true');
-        }
-      }
-
-      const todayStr = toDateStr(new Date());
-      const hiddenDate = localStorage.getItem(POPUP_HIDE_KEY);
-      if (!forceOpen && hiddenDate === todayStr) return;
-
-      const modalList = document.getElementById('urgentModalList');
-      modalList.innerHTML = urgentList.map(p => {
-        const d = getDDay(p.expiryDate);
-        const badge = formatDDayBadge(d);
+    /* ---------- 만기 2주 전 팝업 ---------- */
+    function fillUrgentModal() {
+      const urgentList = policies.filter(isUrgent).sort(byExpiry);
+      if (urgentList.length === 0) { $('urgentModal').classList.add('hidden'); return false; }
+      $('urgentModalList').innerHTML = urgentList.map(p => {
+        const badge = formatDDayBadge(p);
         return `<div class="p-3 rounded-xl border border-amber-200 bg-amber-50/40 flex items-center justify-between gap-2">
-          <div>
+          <div class="min-w-0">
             <div class="flex items-center gap-1.5 mb-1">
               <span class="text-[11px] font-bold ${p.category === 'auto' ? 'text-blue-700' : 'text-emerald-700'}">${p.category === 'auto' ? '🚗 자동차' : '🏢 일반'}</span>
               <span class="px-1.5 py-0.5 rounded text-[10px] border ${badge.cls}">${badge.text}</span>
             </div>
-            <p class="text-sm font-bold text-slate-900">${escapeHtml(p.holderName)} · ${escapeHtml(p.targetInfo)}</p>
-            <p class="text-xs text-slate-600">${escapeHtml(p.insurer)} · 만기일: <b>${p.expiryDate}</b></p>
+            <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(p.holderName)} · ${escapeHtml(p.targetInfo)}</p>
+            <p class="text-xs text-slate-600">${escapeHtml(p.insurer)} · 만기일: <b>${escapeHtml(p.expiryDate)}</b></p>
           </div>
-          <button onclick="closeUrgentModal(); openFormModal('${p.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 shrink-0">상세</button>
+          <div class="flex flex-col gap-1 shrink-0">
+            <button onclick="setStatus('${p.id}','concluded')" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-violet-50 text-violet-700 hover:bg-violet-100">체결 처리</button>
+            <button onclick="closeUrgentModal(); openFormModal('${p.id}')" class="px-3 py-1 rounded-lg text-[11px] font-semibold bg-white border border-amber-300 text-amber-900 hover:bg-amber-100">상세</button>
+          </div>
         </div>`;
       }).join('');
-
-      document.getElementById('urgentModal').classList.remove('hidden');
+      $('urgentModal').classList.remove('hidden');
+      return true;
     }
 
-    function openUrgentModal() {
-      checkUrgentAlerts(true);
-    }
+    function checkUrgentAlerts(forceOpen = false) {
+      const urgentList = policies.filter(isUrgent).sort(byExpiry);
+      if (urgentList.length === 0) return;
 
+      if ('Notification' in window && Notification.permission === 'granted') {
+        let notified = null;
+        try { notified = sessionStorage.getItem('urgent_notified'); } catch (e) { /* ignore */ }
+        if (!notified) {
+          new Notification(`⏰ 보험 만기 2주 이내 미체결 (${urgentList.length}건)`, {
+            body: urgentList.map(p => `[${p.category === 'auto' ? '자동차' : '일반'}] ${p.holderName} (${p.expiryDate})`).join('\n')
+          });
+          try { sessionStorage.setItem('urgent_notified', 'true'); } catch (e) { /* ignore */ }
+        }
+      }
+
+      if (!forceOpen && lsGet(POPUP_HIDE_KEY) === toDateStr(new Date())) return;
+      fillUrgentModal();
+    }
+    function openUrgentModal() { checkUrgentAlerts(true); }
     function closeUrgentModal() {
-      if (document.getElementById('hideTodayCheck').checked) {
-        localStorage.setItem(POPUP_HIDE_KEY, toDateStr(new Date()));
-      }
-      document.getElementById('urgentModal').classList.add('hidden');
+      if ($('hideTodayCheck').checked) lsSet(POPUP_HIDE_KEY, toDateStr(new Date()));
+      $('urgentModal').classList.add('hidden');
     }
 
-    // 브라우저 알림 권한 요청
+    /* ---------- 브라우저 알림 ---------- */
     function updateNotifButton() {
-      if (!('Notification' in window)) {
-        document.getElementById('notifPermBtn').classList.add('hidden');
-        return;
-      }
+      if (!('Notification' in window)) { $('notifPermBtn').classList.add('hidden'); return; }
       if (Notification.permission === 'granted') {
-        document.getElementById('notifPermText').textContent = '브라우저 알림 켜짐';
-        document.getElementById('notifPermBtn').classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+        $('notifPermText').textContent = '브라우저 알림 켜짐';
+        $('notifPermBtn').classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
       }
     }
-
     function requestNotificationPermission() {
-      if (!('Notification' in window)) {
-        alert('이 브라우저는 데스크톱 알림을 지원하지 않습니다.');
-        return;
-      }
+      if (!('Notification' in window)) { alert('이 브라우저는 데스크톱 알림을 지원하지 않습니다.'); return; }
       Notification.requestPermission().then(perm => {
         updateNotifButton();
         if (perm === 'granted') {
-          alert('브라우저 알림이 활성화되었습니다. 만기 2주 전 계약이 있을 때 알림을 표시합니다.');
+          alert('브라우저 알림이 활성화되었습니다. 만기 2주 전 미체결 계약이 있을 때 알림을 표시합니다.');
           checkUrgentAlerts(false);
         }
       });
     }
 
-    // 구글/스마트폰 캘린더(.ics) 내보내기 (만기 14일 전, 3일 전 알람 포함)
+    /* ---------- ICS 내보내기 (미체결만) ---------- */
+    function icsEscape(s) {
+      return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    }
     function exportAllICS() {
-      if (policies.length === 0) {
-        alert('내보낼 만기 일정이 없습니다.');
-        return;
-      }
-      let ics = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//Insurance Expiry Manager//KR',
-        'CALSCALE:GREGORIAN'
-      ];
+      const targets = policies.filter(p => p.status !== 'concluded');
+      if (targets.length === 0) { alert('내보낼 미체결 만기 일정이 없습니다.'); return; }
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+      const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Insurance Expiry Manager//KR', 'CALSCALE:GREGORIAN'];
 
-      policies.forEach(p => {
+      targets.forEach(p => {
         const dt = p.expiryDate.replace(/-/g, '');
         const cat = p.category === 'auto' ? '자동차보험' : '일반보험';
         ics.push(
           'BEGIN:VEVENT',
           `UID:${p.id}@insurance-calendar`,
-          `DTSTAMP:${dt}T090000Z`,
+          `DTSTAMP:${stamp}`,
           `DTSTART;VALUE=DATE:${dt}`,
-          `SUMMARY:[${cat} 만기] ${p.holderName} (${p.targetInfo})`,
-          `DESCRIPTION:보험사: ${p.insurer}\\n구분: ${cat}\\n메모: ${p.memo || '없음'}`,
-          'BEGIN:VALARM',
-          'TRIGGER:-P14D',
-          'ACTION:DISPLAY',
-          `DESCRIPTION:${cat} 만기 2주(14일) 전 알림 - ${p.holderName}`,
-          'END:VALARM',
-          'BEGIN:VALARM',
-          'TRIGGER:-P3D',
-          'ACTION:DISPLAY',
-          `DESCRIPTION:${cat} 만기 3일 전 알림 - ${p.holderName}`,
-          'END:VALARM',
+          `SUMMARY:${icsEscape(`[${cat} 만기] ${p.holderName} (${p.targetInfo})`)}`,
+          `DESCRIPTION:${icsEscape(`보험사: ${p.insurer}\n구분: ${cat}\n메모: ${p.memo || '없음'}`)}`,
+          'BEGIN:VALARM', 'TRIGGER:-P14D', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(`${cat} 만기 2주(14일) 전 알림 - ${p.holderName}`)}`, 'END:VALARM',
+          'BEGIN:VALARM', 'TRIGGER:-P3D', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(`${cat} 만기 3일 전 알림 - ${p.holderName}`)}`, 'END:VALARM',
           'END:VEVENT'
         );
       });
-
       ics.push('END:VCALENDAR');
-      const blob = new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `보험만기일정_${toDateStr(new Date())}.ics`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8' }), `보험만기일정_${toDateStr(new Date())}.ics`);
     }
 
-    // JSON 백업 및 복원
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* ---------- JSON 백업 / 복원 ---------- */
     function backupJSON() {
-      const blob = new Blob([JSON.stringify(policies, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `보험만기데이터_백업_${toDateStr(new Date())}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([JSON.stringify(policies, null, 2)], { type: 'application/json' }), `보험만기데이터_백업_${toDateStr(new Date())}.json`);
     }
-
     function restoreJSON(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -855,30 +989,418 @@
       reader.onload = (ev) => {
         try {
           const imported = JSON.parse(ev.target.result);
-          if (Array.isArray(imported)) {
-            policies = imported;
-            saveToStorage();
-            renderAll();
-            alert(`총 ${policies.length}건의 만기 일정을 성공적으로 복원했습니다.`);
-          } else {
-            alert('올바른 백업 파일 형식이 아닙니다.');
-          }
-        } catch {
+          if (!Array.isArray(imported)) { alert('올바른 백업 파일 형식이 아닙니다.'); return; }
+          const valid = imported.filter(p => p && /^\d{4}-\d{2}-\d{2}$/.test(p.expiryDate || '')).map(normalizePolicy);
+          if (valid.length === 0) { alert('복원할 수 있는 계약 데이터가 없습니다.'); return; }
+          if (!confirm(`백업 파일의 ${valid.length}건으로 현재 데이터(${policies.length}건)를 대체합니다. 진행할까요?`)) return;
+          policies = valid;
+          saveToStorage();
+          renderAll();
+          alert(`총 ${policies.length}건의 만기 일정을 복원했습니다.`);
+        } catch (err) {
           alert('파일을 읽는 중 오류가 발생했습니다.');
         }
       };
       reader.readAsText(file);
+      e.target.value = '';   // 같은 파일 재선택 가능하도록 초기화
     }
 
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
+    /* =====================================================
+       엑셀 양식 / 업로드 / 추출
+       ===================================================== */
+    const COLS = {
+      auto: ['계약자명', '차량번호', '차종', '보험사', '증권번호', '보험시작일', '만기일', '보험료', '체결여부', '체결일', '미체결사유', '메모'],
+      general: ['계약자명', '보종', '목적물', '보험사', '증권번호', '보험시작일', '만기일', '보험료', '체결여부', '체결일', '미체결사유', '메모']
+    };
+    const COL_WIDTH = { '계약자명': 18, '차량번호': 14, '차종': 14, '보종': 16, '목적물': 24, '보험사': 12, '증권번호': 18, '보험시작일': 12, '만기일': 12, '보험료': 12, '체결여부': 10, '체결일': 12, '미체결사유': 20, '메모': 28 };
+    const ALIASES = {
+      '계약자명': ['계약자명', '계약자', '피보험자', '고객명', '성명'],
+      '차량번호': ['차량번호', '차번호', '차량'],
+      '차종': ['차종', '차량명', '모델'],
+      '보종': ['보종', '보험종목', '종목', '상품명'],
+      '목적물': ['목적물', '대상', '보험목적물'],
+      '보험사': ['보험사', '보험회사', '원수사'],
+      '증권번호': ['증권번호', '증권'],
+      '보험시작일': ['보험시작일', '시작일', '보험개시일', '개시일'],
+      '만기일': ['만기일', '만기', '만기일자', '보험종료일', '종료일'],
+      '보험료': ['보험료', '연간보험료', '총보험료'],
+      '체결여부': ['체결여부', '체결', '계약여부', '상태'],
+      '체결일': ['체결일', '체결일자'],
+      '미체결사유': ['미체결사유', '사유'],
+      '메모': ['메모', '비고', '참고']
+    };
+    const CAT_LABEL = { auto: '자동차보험', general: '일반보험' };
+
+    function ensureXLSX() {
+      if (typeof XLSX === 'undefined') {
+        alert('엑셀 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
+        return false;
+      }
+      return true;
     }
 
-    // 앱 초기화
+    function normHeader(h) {
+      return String(h == null ? '' : h).replace(/\(.*?\)|（.*?）/g, '').replace(/[\s*★※]/g, '');
+    }
+
+    /* ----- 대상 문자열 <-> 열 변환 ----- */
+    function splitAuto(t) {
+      const m = String(t || '').match(/^(.*?)\s*\((.*)\)\s*$/);
+      return m ? [m[1].trim(), m[2].trim()] : [String(t || '').trim(), ''];
+    }
+    function splitGeneral(t) {
+      const s = String(t || '');
+      const i = s.indexOf(' · ');
+      return i > -1 ? [s.slice(0, i).trim(), s.slice(i + 3).trim()] : ['', s.trim()];
+    }
+    function policyToRow(p) {
+      const status = p.status === 'concluded' ? '체결' : '미체결';
+      if (p.category === 'auto') {
+        const [no, model] = splitAuto(p.targetInfo);
+        return {
+          '계약자명': p.holderName, '차량번호': no, '차종': model, '보험사': p.insurer, '증권번호': p.policyNo,
+          '보험시작일': p.startDate, '만기일': p.expiryDate, '보험료': p.premium || '', '체결여부': status,
+          '체결일': p.statusDate, '미체결사유': p.statusNote, '메모': p.memo
+        };
+      }
+      const [type, subject] = splitGeneral(p.targetInfo);
+      return {
+        '계약자명': p.holderName, '보종': type, '목적물': subject, '보험사': p.insurer, '증권번호': p.policyNo,
+        '보험시작일': p.startDate, '만기일': p.expiryDate, '보험료': p.premium || '', '체결여부': status,
+        '체결일': p.statusDate, '미체결사유': p.statusNote, '메모': p.memo
+      };
+    }
+
+    function makeSheet(category, rows) {
+      const headers = COLS[category];
+      const ws = XLSX.utils.json_to_sheet(rows, { header: headers });
+      if (rows.length === 0) XLSX.utils.sheet_add_aoa(ws, [headers], { origin: 'A1' });
+      ws['!cols'] = headers.map(h => ({ wch: COL_WIDTH[h] || 14 }));
+      return ws;
+    }
+
+    /* ----- 양식 다운로드 ----- */
+    function downloadTemplate(category) {
+      if (!ensureXLSX()) return;
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, makeSheet(category, []), '계약내역');
+
+      const headers = COLS[category];
+      const sample = category === 'auto'
+        ? ['홍길동', '12가3456', '그랜저', '삼성화재', 'A-1234567', '2026-01-01', '2026-12-31', 850000, '미체결', '', '', '동일증권 묶음 검토']
+        : ['(주)한빛상사', '영업배상책임', '본사 사무실', '현대해상', 'G-7654321', '2026-01-01', '2026-12-31', 1250000, '체결', '2026-12-10', '', '특약 추가'];
+      const guide = [
+        [`${CAT_LABEL[category]} 업로드 양식 작성 안내`],
+        ['1. "계약내역" 시트의 첫 행(제목 행)은 수정하지 말고, 2행부터 한 줄에 계약 1건씩 입력하세요.'],
+        [category === 'auto'
+          ? '2. 필수 항목: 계약자명, 차량번호, 보험사, 만기일'
+          : '2. 필수 항목: 계약자명, 보험사, 만기일, 그리고 보종 또는 목적물 중 1개 이상'],
+        ['3. 날짜는 2026-12-31 / 2026.12.31 / 20261231 형식 모두 가능합니다.'],
+        ['4. 체결여부는 "체결" 또는 "미체결"로 입력합니다. 비워두면 미체결로 등록됩니다.'],
+        ['5. 보험료는 숫자만 입력합니다. (콤마는 있어도 됩니다)'],
+        ['6. 이미 등록된 계약(증권번호+만기일, 또는 계약자+차량/목적물+만기일이 같은 건)은 중복으로 건너뜁니다.'],
+        [],
+        ['작성 예시'],
+        headers,
+        sample
+      ];
+      const wsGuide = XLSX.utils.aoa_to_sheet(guide);
+      wsGuide['!cols'] = [{ wch: 90 }, ...headers.slice(1).map(h => ({ wch: COL_WIDTH[h] || 14 }))];
+      XLSX.utils.book_append_sheet(wb, wsGuide, '작성안내');
+      XLSX.writeFile(wb, `${CAT_LABEL[category]}_업로드양식.xlsx`);
+    }
+
+    /* ----- 엑셀 값 파서 ----- */
+    function cellStr(v) { return v == null ? '' : String(v).trim(); }
+
+    function parseExcelDate(v) {
+      if (v === '' || v == null) return '';
+      if (v instanceof Date && !isNaN(v)) return toDateStr(v);
+      if (typeof v === 'number') {
+        if (v >= 19000101 && v <= 29991231) v = String(Math.round(v));        // 20261231 형태의 숫자
+        else {
+          const c = XLSX.SSF.parse_date_code(v);                              // 엑셀 날짜 일련번호
+          if (c && c.y >= 1900 && isValidYMD(c.y, c.m, c.d)) return `${c.y}-${pad(c.m)}-${pad(c.d)}`;
+          return null;
+        }
+      }
+      const m = String(v).trim().match(/^(\d{4})\D?(\d{1,2})\D?(\d{1,2})/);
+      if (!m) return null;
+      const y = +m[1], mo = +m[2], d = +m[3];
+      return isValidYMD(y, mo, d) ? `${y}-${pad(mo)}-${pad(d)}` : null;
+    }
+    function parseMoney(v) {
+      if (v === '' || v == null) return 0;
+      if (typeof v === 'number') return isFinite(v) && v >= 0 ? Math.round(v) : null;
+      const n = Number(String(v).replace(/[,\s원]/g, ''));
+      return isFinite(n) && n >= 0 ? Math.round(n) : null;
+    }
+    function parseStatus(v) {
+      const s = cellStr(v).replace(/\s/g, '').toLowerCase();
+      if (s === '') return 'pending';
+      if (['미체결', '미계약', '대기', '진행중', 'x', 'n', 'no'].includes(s)) return 'pending';
+      if (['체결', '계약', '체결완료', '완료', 'o', 'y', 'yes'].includes(s)) return 'concluded';
+      return null;
+    }
+
+    function dupKey(p) {
+      return p.policyNo
+        ? `${p.category}|P|${p.policyNo}|${p.expiryDate}`
+        : `${p.category}|T|${p.holderName}|${p.targetInfo}|${p.expiryDate}`;
+    }
+
+    /* ----- 업로드 처리 ----- */
+    function handleExcelUpload(event, category) {
+      const file = event.target.files[0];
+      event.target.value = '';           // 같은 파일 재선택 가능
+      if (!file) return;
+      if (!ensureXLSX()) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const sheetName = wb.SheetNames.includes('계약내역') ? '계약내역' : wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+          analyzeRows(rows, category, file.name);
+        } catch (err) {
+          console.error(err);
+          alert('엑셀 파일을 읽는 중 오류가 발생했습니다. 파일이 손상되었거나 지원하지 않는 형식일 수 있습니다.');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function analyzeRows(rows, category, fileName) {
+      // 헤더 행 탐색 (앞 10행 이내에서 '계약자' 열이 있는 행)
+      let headerIdx = -1;
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        if (rows[i].some(c => ALIASES['계약자명'].includes(normHeader(c)))) { headerIdx = i; break; }
+      }
+      if (headerIdx < 0) {
+        alert(`헤더(계약자명 등)를 찾지 못했습니다.\n${CAT_LABEL[category]} 양식을 내려받아 같은 형식으로 작성해 주세요.`);
+        return;
+      }
+
+      const colIdx = {};
+      COLS[category].forEach(name => {
+        colIdx[name] = rows[headerIdx].findIndex(c => ALIASES[name].includes(normHeader(c)));
+      });
+
+      const requiredCols = category === 'auto'
+        ? ['계약자명', '차량번호', '보험사', '만기일']
+        : ['계약자명', '보험사', '만기일'];
+      const missing = requiredCols.filter(n => colIdx[n] < 0);
+      if (category === 'general' && colIdx['보종'] < 0 && colIdx['목적물'] < 0) missing.push('보종 또는 목적물');
+      if (missing.length) {
+        alert(`다음 열을 찾을 수 없습니다: ${missing.join(', ')}\n${CAT_LABEL[category]} 양식이 맞는지 확인해 주세요.`);
+        return;
+      }
+
+      const get = (row, name) => (colIdx[name] >= 0 ? row[colIdx[name]] : '');
+      const existingKeys = new Set(policies.map(dupKey));
+      const seen = new Set();
+      const valid = [], errors = [];
+      let dupCount = 0;
+
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.every(c => cellStr(c) === '')) continue;
+        const rowNo = i + 1;
+        const errs = [];
+
+        const holderName = cellStr(get(row, '계약자명'));
+        const insurer = cellStr(get(row, '보험사'));
+        if (!holderName) errs.push('계약자명 누락');
+        if (!insurer) errs.push('보험사 누락');
+
+        let targetInfo = '';
+        if (category === 'auto') {
+          const no = cellStr(get(row, '차량번호')), model = cellStr(get(row, '차종'));
+          if (!no) errs.push('차량번호 누락');
+          targetInfo = model ? `${no} (${model})` : no;
+        } else {
+          const type = cellStr(get(row, '보종')), subject = cellStr(get(row, '목적물'));
+          if (!type && !subject) errs.push('보종/목적물 누락');
+          targetInfo = [type, subject].filter(Boolean).join(' · ');
+        }
+
+        const expiryDate = parseExcelDate(get(row, '만기일'));
+        if (!expiryDate) errs.push(expiryDate === null ? '만기일 형식 오류' : '만기일 누락');
+        const startDate = parseExcelDate(get(row, '보험시작일'));
+        if (startDate === null) errs.push('보험시작일 형식 오류');
+        const statusDateRaw = parseExcelDate(get(row, '체결일'));
+        if (statusDateRaw === null) errs.push('체결일 형식 오류');
+        const premium = parseMoney(get(row, '보험료'));
+        if (premium === null) errs.push('보험료 형식 오류');
+        const status = parseStatus(get(row, '체결여부'));
+        if (status === null) errs.push("체결여부는 '체결' 또는 '미체결'로 입력");
+
+        if (errs.length) { errors.push({ row: rowNo, msg: errs.join(', ') }); continue; }
+
+        const rec = normalizePolicy({
+          id: newId(), category, holderName, targetInfo, insurer,
+          policyNo: cellStr(get(row, '증권번호')),
+          startDate: startDate || '', expiryDate, premium: premium || 0,
+          memo: cellStr(get(row, '메모')),
+          status,
+          statusDate: status === 'concluded' ? (statusDateRaw || toDateStr(new Date())) : '',
+          statusNote: status === 'pending' ? cellStr(get(row, '미체결사유')) : ''
+        });
+
+        const key = dupKey(rec);
+        if (existingKeys.has(key) || seen.has(key)) { dupCount++; continue; }
+        seen.add(key);
+        valid.push(rec);
+      }
+
+      pendingImport = { category, records: valid };
+      showImportModal(category, fileName, valid, dupCount, errors);
+    }
+
+    function showImportModal(category, fileName, valid, dupCount, errors) {
+      $('importModalTitle').textContent = `${CAT_LABEL[category]} 엑셀 업로드 미리보기 · ${fileName}`;
+      $('importSummary').innerHTML = `
+        <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><p class="text-slate-600">신규 등록</p><p class="text-lg font-bold text-emerald-700">${valid.length}건</p></div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-slate-600">중복 제외</p><p class="text-lg font-bold text-slate-700">${dupCount}건</p></div>
+        <div class="p-3 rounded-xl ${errors.length ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'} border"><p class="text-slate-600">오류 (등록 제외)</p><p class="text-lg font-bold ${errors.length ? 'text-rose-700' : 'text-slate-700'}">${errors.length}건</p></div>`;
+
+      $('importErrors').innerHTML = errors.length
+        ? `<p class="font-bold text-rose-700 mb-1">오류 내역 (엑셀 행 번호 기준)</p>
+           <ul class="max-h-32 overflow-y-auto border border-rose-100 rounded-lg divide-y divide-rose-50">
+             ${errors.slice(0, 100).map(er => `<li class="px-3 py-1.5 text-rose-700">${er.row}행 · ${escapeHtml(er.msg)}</li>`).join('')}
+             ${errors.length > 100 ? `<li class="px-3 py-1.5 text-slate-500">…외 ${errors.length - 100}건</li>` : ''}
+           </ul>`
+        : '';
+
+      $('importPreview').innerHTML = valid.length
+        ? `<p class="font-bold text-slate-700 mb-1">등록 예정 미리보기 (최대 10건)</p>
+           <div class="overflow-x-auto border border-slate-200 rounded-lg"><table class="min-w-full">
+             <thead class="bg-slate-50 text-slate-600"><tr>
+               <th class="px-2 py-1.5 text-left">계약자</th><th class="px-2 py-1.5 text-left">${category === 'auto' ? '차량' : '보종·목적물'}</th>
+               <th class="px-2 py-1.5 text-left">보험사</th><th class="px-2 py-1.5 text-left">만기일</th>
+               <th class="px-2 py-1.5 text-right">보험료</th><th class="px-2 py-1.5 text-center">체결</th></tr></thead>
+             <tbody class="divide-y divide-slate-100">
+               ${valid.slice(0, 10).map(p => `<tr>
+                 <td class="px-2 py-1.5">${escapeHtml(p.holderName)}</td><td class="px-2 py-1.5">${escapeHtml(p.targetInfo)}</td>
+                 <td class="px-2 py-1.5">${escapeHtml(p.insurer)}</td><td class="px-2 py-1.5">${escapeHtml(p.expiryDate)}</td>
+                 <td class="px-2 py-1.5 text-right">${p.premium ? p.premium.toLocaleString() : ''}</td>
+                 <td class="px-2 py-1.5 text-center">${p.status === 'concluded' ? '체결' : '미체결'}</td></tr>`).join('')}
+             </tbody></table></div>`
+        : `<p class="text-slate-500 text-center py-6">등록할 수 있는 신규 데이터가 없습니다.</p>`;
+
+      const btn = $('importConfirmBtn');
+      btn.disabled = valid.length === 0;
+      btn.textContent = valid.length ? `${valid.length}건 등록하기` : '등록할 데이터 없음';
+      $('importModal').classList.remove('hidden');
+    }
+
+    function confirmImport() {
+      if (!pendingImport || pendingImport.records.length === 0) return;
+      policies.push(...pendingImport.records);
+      const n = pendingImport.records.length;
+      pendingImport = null;
+      saveToStorage();
+      closeImportModal();
+      renderAll();
+      alert(`${n}건을 등록했습니다.`);
+    }
+    function closeImportModal() { pendingImport = null; $('importModal').classList.add('hidden'); }
+
+    /* =====================================================
+       기간별 조회 / 엑셀 추출
+       ===================================================== */
+    function getPeriodRows() {
+      const cat = $('pCategory').value, basis = $('pBasis').value;
+      const s = $('pStart').value, e = $('pEnd').value, st = $('pStatus').value;
+      if (s && e && s > e) return [];
+      const field = basis === 'start' ? 'startDate' : 'expiryDate';
+      return policies.filter(p => {
+        if (cat !== 'all' && p.category !== cat) return false;
+        if (st !== 'all' && p.status !== st) return false;
+        const d = p[field];
+        if ((s || e) && !d) return false;
+        if (s && d < s) return false;
+        if (e && d > e) return false;
+        return true;
+      }).sort((a, b) => (a[field] || '').localeCompare(b[field] || '') || byExpiry(a, b));
+    }
+
+    function renderPeriod() {
+      if (!$('periodBody')) return;
+      const s = $('pStart').value, e = $('pEnd').value;
+      $('periodWarn').classList.toggle('hidden', !(s && e && s > e));
+      const rows = getPeriodRows();
+      const sum = rows.reduce((a, p) => a + (p.premium || 0), 0);
+      const auto = rows.filter(p => p.category === 'auto').length;
+      const concluded = rows.filter(p => p.status === 'concluded').length;
+      $('periodSummary').textContent =
+        `조회 결과 ${rows.length}건 (자동차 ${auto} · 일반 ${rows.length - auto}) · 체결 ${concluded} / 미체결 ${rows.length - concluded} · 보험료 합계 ${sum.toLocaleString()}원`;
+
+      $('periodBody').innerHTML = rows.length ? rows.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 whitespace-nowrap"><span class="font-semibold ${p.category === 'auto' ? 'text-blue-700' : 'text-emerald-700'}">${p.category === 'auto' ? '자동차' : '일반'}</span></td>
+          <td class="px-3 py-2 whitespace-nowrap font-medium text-slate-900">${escapeHtml(p.holderName)}</td>
+          <td class="px-3 py-2">${escapeHtml(p.targetInfo)}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(p.insurer)}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-500">${escapeHtml(p.policyNo)}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-500">${escapeHtml(p.startDate)}</td>
+          <td class="px-3 py-2 whitespace-nowrap font-semibold">${escapeHtml(p.expiryDate)}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-right">${p.premium ? p.premium.toLocaleString() : ''}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-center">
+            <button onclick="setStatus('${p.id}','${p.status === 'concluded' ? 'pending' : 'concluded'}')"
+              class="px-2 py-0.5 rounded-md border text-[11px] font-semibold ${p.status === 'concluded' ? 'bg-violet-100 text-violet-700 border-violet-200' : 'bg-slate-100 text-slate-600 border-slate-200'}"
+              title="클릭하여 체결/미체결 전환">${p.status === 'concluded' ? '체결' : '미체결'}</button>
+          </td>
+        </tr>`).join('')
+        : `<tr><td colspan="9" class="px-3 py-10 text-center text-slate-400">조건에 맞는 계약이 없습니다.</td></tr>`;
+    }
+
+    function setPeriodPreset(type) {
+      const now = new Date();
+      const y = now.getFullYear(), m = now.getMonth();
+      let s = '', e = '';
+      if (type === 'thisMonth') { s = toDateStr(new Date(y, m, 1)); e = toDateStr(new Date(y, m + 1, 0)); }
+      else if (type === 'nextMonth') { s = toDateStr(new Date(y, m + 1, 1)); e = toDateStr(new Date(y, m + 2, 0)); }
+      else if (type === 'next30') { const d = new Date(y, now.getMonth(), now.getDate() + 30); s = toDateStr(now); e = toDateStr(d); }
+      else if (type === 'thisYear') { s = `${y}-01-01`; e = `${y}-12-31`; }
+      $('pStart').value = s;
+      $('pEnd').value = e;
+      renderPeriod();
+    }
+
+    function exportPeriod() {
+      if (!ensureXLSX()) return;
+      const s = $('pStart').value, e = $('pEnd').value;
+      if (s && e && s > e) { alert('시작일이 종료일보다 늦습니다. 기간을 다시 설정해 주세요.'); return; }
+      const rows = getPeriodRows();
+      if (rows.length === 0) { alert('추출할 계약이 없습니다. 조건을 확인해 주세요.'); return; }
+
+      const wb = XLSX.utils.book_new();
+      ['auto', 'general'].forEach(cat => {
+        const list = rows.filter(p => p.category === cat);
+        if (list.length === 0) return;
+        XLSX.utils.book_append_sheet(wb, makeSheet(cat, list.map(policyToRow)), CAT_LABEL[cat]);
+      });
+
+      const catSel = $('pCategory').value;
+      const catName = catSel === 'all' ? '전체' : CAT_LABEL[catSel];
+      const basisName = $('pBasis').value === 'start' ? '시작일기준' : '만기일기준';
+      const range = (s || e) ? `${s || '처음'}_${e || '끝'}` : '전체기간';
+      XLSX.writeFile(wb, `보험계약내역_${catName}_${basisName}_${range}.xlsx`);
+    }
+
+    /* ---------- 공통 이벤트 ---------- */
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') return;
+      closeFormModal(); closeDayModal(); closeImportModal();
+      if (!$('urgentModal').classList.contains('hidden')) closeUrgentModal();
+    });
+
+    /* ---------- 앱 초기화 ---------- */
     initData();
     updateNotifButton();
+    setPeriodPreset('thisMonth');   // 기간 조회 기본값: 이번 달 (renderPeriod 포함)
     renderAll();
     setTimeout(() => checkUrgentAlerts(false), 400);
   </script>
