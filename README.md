@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>보험 만기 관리 캘린더 (자동차 · 일반보험)</title>
+  <title>보험 만기 관리 캘린더</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
@@ -111,7 +111,6 @@
           <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shadow-sm">📅</div>
           <div>
             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">보험 만기 관리 캘린더</h1>
-            <p class="text-xs text-slate-500">자동차보험 · 일반보험 만기 추적, 체결 관리, 엑셀 업로드/추출</p>
           </div>
         </div>
 
@@ -256,8 +255,7 @@
 
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
             <h4 class="text-xs font-bold text-slate-700 mb-1">엑셀로 계약내역 일괄 등록</h4>
-            <p class="text-[11px] text-slate-500 mb-3 leading-relaxed">① 양식을 내려받아 작성 → ② 같은 보종의 업로드 버튼으로 올리면 미리보기 후 등록됩니다.</p>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2 mt-2">
               <div class="flex flex-col gap-1.5">
                 <p class="text-[11px] font-bold text-blue-700">🚗 자동차보험</p>
                 <button onclick="downloadTemplate('auto')" class="text-xs font-medium py-2 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50 transition">양식 다운로드</button>
@@ -284,7 +282,6 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-base font-bold text-slate-900">기간별 계약 조회 · 엑셀 추출</h3>
-            <p class="text-xs text-slate-500 mt-0.5">보험 구분, 기준일, 기간, 체결 여부를 설정하고 조회된 결과를 엑셀로 내려받습니다.</p>
           </div>
           <button onclick="exportPeriod()" class="text-sm font-semibold px-4 py-2 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition shadow-sm">📊 조회 결과 엑셀 추출</button>
         </div>
@@ -520,7 +517,6 @@
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // 본인의 Firebase 프로젝트 설정값으로 교체하세요.
     const firebaseConfig = {
       apiKey: "YOUR_API_KEY",
       authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
@@ -563,12 +559,6 @@
     function isValidYMD(y, m, d) {
       const dt = new Date(y, m - 1, d);
       return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-    }
-    function addYearsSafe(dateStr, years) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const ny = y + years;
-      if (isValidYMD(ny, m, d)) return `${ny}-${pad(m)}-${pad(d)}`;
-      return `${ny}-${pad(m)}-${pad(new Date(ny, m, 0).getDate())}`;
     }
     function getDDay(expiryStr) {
       const today = new Date(); today.setHours(0, 0, 0, 0);
