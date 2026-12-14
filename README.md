@@ -517,13 +517,15 @@
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
     const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT_ID.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
+      apiKey: "AIzaSyChhp1kcP_TDVrBCPJqqJUUvNQRlvD-CF4",
+      authDomain: "crm-admin1.firebaseapp.com",
+      projectId: "crm-admin1",
+      storageBucket: "crm-admin1.firebasestorage.app",
+      messagingSenderId: "917121422203",
+      appId: "1:917121422203:web:bb5c5354eb5357ef9b63de",
+      measurementId: "G-445Q6RLF4B"
     };
 
     const app = initializeApp(firebaseConfig);
